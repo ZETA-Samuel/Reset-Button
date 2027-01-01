@@ -21,12 +21,21 @@ ghosts, recording, drawing = [],[],[]
 clock = pygame.time.Clock()
 frame = 0
 
+# world settings
+player_vel = 100 #(m/s)
+gravity = 720     
+max_fall = 900
+pos = pygame.Vector2(player.topleft)
+
+ground_rect = pygame.Rect(0,3*height/4,width,20)
+solids = [ground_rect]
+
 
 running = True
 
 while running:
     dt = clock.tick(60)/1000
-    dt = min(dt,0.5)
+    dt = min(dt,0.05)
 
     mouse_pos = pygame.mouse.get_pos()
 
@@ -48,6 +57,14 @@ while running:
             ghosts.append(recording)
             recording = []
             player.center = (width/2,height/2)
+            pos.update(player.topleft)
+            player_vel = 0
+            frame = 0   # ghosts replay from the start
+
+
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
+            if any(player.move(0,1).colliderect(s) for s in solids):
+                player_vel = -450
 
         if event.type == pygame.MOUSEBUTTONDOWN:
             drawing.append(mouse_pos)
@@ -58,36 +75,75 @@ while running:
 
 
     key = pygame.key.get_pressed()
+    move = pygame.Vector2(0,0)
+
     if key[pygame.K_a] or key[pygame.K_LEFT]:
-        player.x -= speed * dt
+        move.x -= speed * dt
 
     if key[pygame.K_d] or key[pygame.K_RIGHT]:
-        player.x += speed * dt
+        move.x += speed * dt
 
     if key[pygame.K_w] or key[pygame.K_UP]:
-        player.y -= speed * dt
+        move.y -= speed * dt
 
     if key[pygame.K_s] or key[pygame.K_DOWN]:
-        player.y += speed * dt
+        move.y += speed * dt
 
-    if player.left <= 0:
-        player.left = 0
+    player_vel = min(player_vel + gravity * dt, max_fall)
+    move.y += player_vel * dt
 
-    if player.right >= width:
-        player.right = width
+    # x-axis
+    pos.x += move.x
+    player.x = round(pos.x)
+    for solid in solids:
+        if player.colliderect(solid):
+            if move.x > 0:
+                player.right = solid.left
+            elif move.x < 0:
+                player.left = solid.right
+            pos.x = player.x
 
-    if player.top <= 0:
-        player.top = 0
+    # y-axis
+    pos.y += move.y
+    player.y = round(pos.y)
+    for solid in solids:
+        if player.colliderect(solid):
+            if move.y > 0:
+                player.bottom = solid.top
+            elif move.y < 0:
+                player.top = solid.bottom
+            pos.y = player.y
+            player_vel = 0
 
-    if player.bottom >= height:
-        player.bottom = height
+    # screen edges
+    clamped = player.clamp(screen.get_rect())
+    if clamped.x != player.x:
+        player.x = clamped.x
+        pos.x = player.x
+
+    if clamped.y != player.y:
+        player.y = clamped.y
+        pos.y = player.y
+        player_vel = 0
+
+    # if player.left <= 0:
+    #     player.left = 0
+
+    # if player.right >= width:
+    #     player.right = width
+
+    # if player.top <= 0:
+    #     player.top = 0
+
+    # if player.bottom >= height:
+    #     player.bottom = height
 
     # recording
     recording.append(player.topleft)
 
     for ghost in ghosts:
-        pos = ghost[min(frame,len(ghost)-1)]
-        pygame.draw.rect(screen,('red'),(*pos,player_width,player_height))
+        ghost_pos = ghost[min(frame,len(ghost)-1)]
+        pygame.draw.rect(screen,('red'),(*ghost_pos,player_width,player_height))
 
     for draw in drawing:
         pygame.draw.rect(screen,('black'),(*draw,10,10))
@@ -103,6 +159,8 @@ while running:
     pygame.draw.rect(screen,('black'),(*mouse_pos,10,10))
 
 
+    on_ground = any(player.move(0,1).colliderect(s) for s in solids)
+    pygame.draw.rect(screen, 'green' if on_ground else 'black', ground_rect)
     pygame.display.update()
 
 pygame.quit()
