@@ -28,8 +28,20 @@ max_fall = 900
 pos = pygame.Vector2(player.topleft)
 
 ground_rect = pygame.Rect(0,3*height/4,width,20)
-solids = [ground_rect]
+# color_palatte
+colors = ['red','blue','green','violet','white','black']
+counter = 0
+# obstacles
+rect_1 = pygame.Rect(300,400,100,20)
+rect_2 = pygame.Rect(20,height/2,100,20)
+rect_3 = pygame.Rect(50,250,20,100)
+rect_4 = pygame.Rect(390,200,100,100)
 
+solids = [ground_rect,rect_1,rect_2,rect_3,rect_4]
+
+# button
+button_rect = pygame.Rect(7*width/8, height/2,80,40)
+button_pressed = False
 
 running = True
 
@@ -66,6 +78,7 @@ while running:
             if any(player.move(0,1).colliderect(s) for s in solids):
                 player_vel = -450
 
+
         if event.type == pygame.MOUSEBUTTONDOWN:
             drawing.append(mouse_pos)
 
@@ -83,11 +96,13 @@ while running:
     if key[pygame.K_d] or key[pygame.K_RIGHT]:
         move.x += speed * dt
 
-    if key[pygame.K_w] or key[pygame.K_UP]:
-        move.y -= speed * dt
-
-    if key[pygame.K_s] or key[pygame.K_DOWN]:
-        move.y += speed * dt
+    if key[pygame.K_f]:
+        if pygame.math.Vector2(player.center).distance_to(button_rect.center) < 100:
+            button_pressed = True
+        else:
+            button_pressed = False
+    else:
+        button_pressed = False
 
     player_vel = min(player_vel + gravity * dt, max_fall)
     move.y += player_vel * dt
@@ -107,6 +122,7 @@ while running:
     pos.y += move.y
     player.y = round(pos.y)
     for solid in solids:
+        pygame.draw.rect(screen,'black',solid)
         if player.colliderect(solid):
             if move.y > 0:
                 player.bottom = solid.top
@@ -126,24 +142,13 @@ while running:
         pos.y = player.y
         player_vel = 0
 
-    # if player.left <= 0:
-    #     player.left = 0
-
-    # if player.right >= width:
-    #     player.right = width
-
-    # if player.top <= 0:
-    #     player.top = 0
-
-    # if player.bottom >= height:
-    #     player.bottom = height
-
     # recording
     recording.append(player.topleft)
 
-    for ghost in ghosts:
+    for i, ghost in enumerate(ghosts):
         ghost_pos = ghost[min(frame,len(ghost)-1)]
-        pygame.draw.rect(screen,('red'),(*ghost_pos,player_width,player_height))
+        color = colors[i % len(colors)]
+        pygame.draw.rect(screen, color,(*ghost_pos, player_width, player_height))
 
     for draw in drawing:
         pygame.draw.rect(screen,('black'),(*draw,10,10))
@@ -155,12 +160,13 @@ while running:
 
     frame += 1
 
-    pygame.draw.rect(screen,('blue'),player)
+    pygame.draw.rect(screen,('grey'),player)
     pygame.draw.rect(screen,('black'),(*mouse_pos,10,10))
 
 
     on_ground = any(player.move(0,1).colliderect(s) for s in solids)
-    pygame.draw.rect(screen, 'green' if on_ground else 'black', ground_rect)
+    pygame.draw.rect(screen, 'blue' if on_ground else 'black', ground_rect)
+    pygame.draw.rect(screen,'green' if button_pressed else 'red',button_rect)
     pygame.display.update()
 
 pygame.quit()
